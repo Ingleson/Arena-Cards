@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef} from "react";
 import {Player,ATTRS} from "./model";
-import {photoUrl} from "./photo-url";
+import {photoUrl,PhotoSource} from "./photo-url";
 
 const WIDTH=1023, HEIGHT=1447;
 const loadImage=(src:string)=>new Promise<HTMLImageElement|null>(resolve=>{
@@ -10,8 +10,8 @@ const loadImage=(src:string)=>new Promise<HTMLImageElement|null>(resolve=>{
 let templatePromise:Promise<HTMLImageElement|null>|null=null;
 function template(){return templatePromise??(templatePromise=loadImage("/card-template.webp"))}
 
-export async function paint(canvas:HTMLCanvasElement,p:Player){
- const [base,photo]=await Promise.all([template(),p.photo?loadImage(photoUrl(p.photo)):Promise.resolve(null)]);
+export async function paint(canvas:HTMLCanvasElement,p:Player,photoSource:PhotoSource="arena"){
+ const [base,photo]=await Promise.all([template(),p.photo?loadImage(photoUrl(p.photo,photoSource)):Promise.resolve(null)]);
  const c=canvas.getContext("2d");if(!c||!base)return;
  canvas.width=WIDTH;canvas.height=HEIGHT;
  c.clearRect(0,0,WIDTH,HEIGHT);
@@ -64,8 +64,16 @@ export async function paint(canvas:HTMLCanvasElement,p:Player){
  c.textAlign="center";c.fillStyle="#796131";c.font="bold 22px Arial";
  c.fillText(p.count>0?p.count+" AVALIAÇ"+(p.count===1?"ÃO":"ÕES"):"SEM AVALIAÇÕES",510,1229);
 }
-export function Card({player,download=false}:{player:Player;download?:boolean}){
+export async function downloadCard(player:Player,photoSource:PhotoSource="arena"){
+ const can=document.createElement("canvas");
+ await paint(can,player,photoSource);
+ const a=document.createElement("a");
+ a.href=can.toDataURL("image/png");
+ a.download=player.name.replace(/[^a-zA-Z0-9À-ž]+/g,"-")+"-arena.png";
+ a.click();
+}
+export function Card({player,download=false,photoSource="arena"}:{player:Player;download?:boolean;photoSource?:PhotoSource}){
  const ref=useRef<HTMLCanvasElement>(null);
- useEffect(()=>{if(ref.current)void paint(ref.current,player)},[player]);
- return <div className="player-card"><canvas ref={ref} width={WIDTH} height={HEIGHT} aria-label={"Cartinha de "+player.name}/>{download&&<button className="button secondary full" onClick={async()=>{const can=document.createElement("canvas");await paint(can,player);const a=document.createElement("a");a.href=can.toDataURL("image/png");a.download=player.name.replace(/[^a-zA-Z0-9À-ž]+/g,"-")+"-arena.png";a.click()}}>Baixar PNG ↓</button>}</div>
+ useEffect(()=>{if(ref.current)void paint(ref.current,player,photoSource)},[player,photoSource]);
+ return <div className="player-card"><canvas ref={ref} width={WIDTH} height={HEIGHT} aria-label={"Cartinha de "+player.name}/>{download&&<button type="button" className="button secondary full" onClick={()=>void downloadCard(player,photoSource)}>Baixar PNG ↓</button>}</div>
 }
